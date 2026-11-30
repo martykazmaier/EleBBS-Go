@@ -1939,6 +1939,8 @@ func (t *IO) userCode(arg string) string {
 		return itoa(int(u.FileGroup))
 	case '+':
 		return itoa(int(u.MsgGroup))
+	case '}':
+		return t.Line.TelnetFromIP
 	}
 	return ""
 }

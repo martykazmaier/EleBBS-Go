@@ -792,6 +792,10 @@ func TestExpandRAAreaAndGroupCodes(t *testing.T) {
 	if got := tio.ExpandRA("\x06#"); got != "Files" {
 		t.Fatalf("^F# = %q", got)
 	}
+	line.TelnetFromIP = "192.168.0.10"
+	if got := tio.ExpandRA("\x06}"); got != "192.168.0.10" {
+		t.Fatalf("^F} = %q", got)
+	}
 	st := &memStream{}
 	tio = New(st, g, line)
 	tio.WriteRA("\x0bY \x06) \x0bZ \x06#")
