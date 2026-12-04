@@ -224,24 +224,62 @@ func (f *File) Get(nr int) string {
 }
 
 // GetStr is Pascal RalGetStr: color prefix plus prompt text with keys stripped.
+// A keyed prompt is stored as "SNA [Start Transfer] ..." (hotkeys, then the
+// text the caller should see). #255 marks that form; bracketed text is stripped
+// the same way when the marker is absent.
 func (f *File) GetStr(nr int) string {
 	if f == nil || f.n == 0 {
-		return defaults[nr]
+		return PromptStr(nr)
 	}
 	s, _, hasKey := f.raw(nr, true)
 	if !hasKey {
-		return s
+		return stripShownKeys(s)
 	}
-	col := ""
-	body := s
-	if len(body) >= 4 && body[0] == 0x0B && body[1] == '[' {
-		col = body[:4]
-		body = body[4:]
-	}
+	col, body := splitPromptColor(s)
 	if i := strings.IndexByte(body, ' '); i >= 0 {
 		body = body[i+1:]
 	}
 	return col + body
+}
+
+// PromptStr is RalGetStr for a built-in English prompt (no .RAL file).
+func PromptStr(nr int) string {
+	return stripShownKeys(defaults[nr])
+}
+
+func splitPromptColor(s string) (col, body string) {
+	if len(s) >= 4 && s[0] == 0x0B && s[1] == '[' {
+		return s[:4], s[4:]
+	}
+	return "", s
+}
+
+// stripShownKeys drops a leading hotkey block when the visible prompt is the
+// bracketed choices, e.g. "SNA [Start Transfer] [New protocol] [Abort]".
+func stripShownKeys(s string) string {
+	col, body := splitPromptColor(s)
+	i := strings.IndexByte(body, ' ')
+	if i <= 0 || i > 8 || !promptKeyToken(body[:i]) {
+		return s
+	}
+	rest := strings.TrimLeft(body[i+1:], " ")
+	if rest == "" || (rest[0] != '[' && rest[0] != '(') {
+		return s
+	}
+	return col + rest
+}
+
+func promptKeyToken(k string) bool {
+	if k == "" {
+		return false
+	}
+	for j := 0; j < len(k); j++ {
+		c := k[j]
+		if (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '=' {
+			return false
+		}
+	}
+	return true
 }
 
 // GetKeys is Pascal RalGetKeys (no color): letters before the first space.
@@ -308,19 +346,8 @@ func keysFromDefault(nr int) string {
 	if s == "" {
 		return ""
 	}
-	if i := strings.IndexByte(s, ' '); i > 0 && i <= 8 {
-		k := s[:i]
-		ok := true
-		for j := 0; j < len(k); j++ {
-			c := k[j]
-			if (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '=' {
-				ok = false
-				break
-			}
-		}
-		if ok {
-			return k
-		}
+	if i := strings.IndexByte(s, ' '); i > 0 && i <= 8 && promptKeyToken(s[:i]) {
+		return s[:i]
 	}
 	return ""
 }

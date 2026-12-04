@@ -1120,7 +1120,7 @@ func (t *IO) RalStr(nr int) string {
 	if t != nil && t.Ral != nil {
 		return t.Ral.GetStr(nr)
 	}
-	return lang.Default(nr)
+	return lang.PromptStr(nr)
 }
 
 func (t *IO) RalKeys(nr int) string {

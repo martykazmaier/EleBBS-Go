@@ -40,6 +40,36 @@ func TestRalGetStrStripsKeysAndKeepsColor(t *testing.T) {
 	}
 }
 
+func TestPromptStrHidesLeadingHotkeys(t *testing.T) {
+	got := PromptStr(SNA)
+	if strings.HasPrefix(got, "SNA") {
+		t.Fatalf("SNA prompt still leads with hotkeys: %q", got)
+	}
+	if !strings.Contains(got, "Start") && !strings.Contains(got, "tart") {
+		t.Fatalf("SNA prompt lost the choices: %q", got)
+	}
+	if PromptStr(Password) != "Password: " {
+		t.Fatalf("plain prompt changed: %q", PromptStr(Password))
+	}
+}
+
+func TestGetStrStripsBracketHotkeysWithoutMarker(t *testing.T) {
+	text := []byte("SNA [Start Transfer] [New protocol] [Abort]")
+	b := make([]byte, 300+len(text)+1)
+	binary.LittleEndian.PutUint16(b[0:], 1)
+	binary.LittleEndian.PutUint16(b[2:], 300)
+	b[299] = 0x0F
+	copy(b[300:], text)
+	f := parse(b)
+	got := f.GetStr(1)
+	if strings.HasPrefix(got, "SNA") {
+		t.Fatalf("GetStr kept hotkeys: %q", got)
+	}
+	if !strings.HasSuffix(got, "[Start Transfer] [New protocol] [Abort]") {
+		t.Fatalf("GetStr=%q", got)
+	}
+}
+
 func TestEmptyRalFallsBackToDefaults(t *testing.T) {
 	f := &File{}
 	if f.Get(Password) != "Password: " {

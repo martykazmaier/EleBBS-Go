@@ -176,10 +176,10 @@ func (e *Engine) askUploadStart(prot cfgrec.Protocol) (cfgrec.Protocol, bool) {
 	for {
 		e.T.WriteRA("`A10:" + e.T.RalGet(lang.DefProt) + prot.Name)
 		e.T.Println("")
-		e.T.WriteRA("`A11:" + e.T.RalGet(lang.SNA))
-		keys := pascal.UpCase(e.T.RalKeys(lang.SNA))
+		e.T.WriteRA("`A11:" + e.T.RalStr(lang.SNA))
+		keys := pascal.UpCase(e.T.RalKeys(lang.StrtAbr))
 		if keys == "" {
-			keys = "SNA"
+			keys = "SLNA"
 		}
 		ch, err := e.T.GetKey(0)
 		if err != nil {
@@ -198,14 +198,14 @@ func (e *Engine) askUploadStart(prot cfgrec.Protocol) (cfgrec.Protocol, bool) {
 		switch pos {
 		case 1:
 			return prot, true
-		case 2:
+		case 3:
 			e.selectProtocol()
 			var ok bool
 			prot, ok = e.pickUploadProtocol()
 			if !ok {
 				return cfgrec.Protocol{}, false
 			}
-		case 3:
+		case 4:
 			return cfgrec.Protocol{}, false
 		}
 	}
