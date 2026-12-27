@@ -1158,3 +1158,56 @@ func TestBlankCtlLineDoesNotMatchDomain(t *testing.T) {
 		t.Fatalf("scan did not finish: %q", out)
 	}
 }
+
+func TestSetUserVarUsesRaCodes(t *testing.T) {
+	dir := t.TempDir()
+	script := "SETUSERVAR V 25\r\nSETUSERVAR E 555-0100\r\nSETUSERVAR D 555-0199\r\nQUIT\r\n"
+	if err := os.WriteFile(filepath.Join(dir, "newuser.q-a"), []byte(script), 0644); err != nil {
+		t.Fatal(err)
+	}
+	g := &cfgrec.GlobalCfg{}
+	g.RaConfig.SysPath = dir
+	g.RaConfig.LogFileName = filepath.Join(dir, "elebbs.log")
+	line := &cfgrec.LineCfg{
+		AnsiOn: true,
+		User:   cfgrec.User{Name: "New User", ScreenLength: 24, Record: -1},
+	}
+	line.Language.QuesPath = dir
+	st := &memStream{}
+	tio := term.New(st, g, line)
+	Run(tio, g, line, "newuser", "")
+	if line.User.ScreenLength != 25 {
+		t.Fatalf("ScreenLength=%d want 25 (SETUSERVAR V)", line.User.ScreenLength)
+	}
+	if line.User.VoicePhone != "555-0100" {
+		t.Fatalf("VoicePhone=%q want 555-0100 (SETUSERVAR E)", line.User.VoicePhone)
+	}
+	if line.User.DataPhone != "555-0199" {
+		t.Fatalf("DataPhone=%q want 555-0199 (SETUSERVAR D)", line.User.DataPhone)
+	}
+}
+
+func TestSetUserVarScreenLengthDoesNotFillHomePhone(t *testing.T) {
+	dir := t.TempDir()
+	script := "SETUSERVAR V 25\r\nQUIT\r\n"
+	if err := os.WriteFile(filepath.Join(dir, "lines.q-a"), []byte(script), 0644); err != nil {
+		t.Fatal(err)
+	}
+	g := &cfgrec.GlobalCfg{}
+	g.RaConfig.SysPath = dir
+	g.RaConfig.LogFileName = filepath.Join(dir, "elebbs.log")
+	line := &cfgrec.LineCfg{
+		AnsiOn: true,
+		User:   cfgrec.User{Name: "New User", ScreenLength: 24, Record: -1},
+	}
+	line.Language.QuesPath = dir
+	st := &memStream{}
+	tio := term.New(st, g, line)
+	Run(tio, g, line, "lines", "")
+	if line.User.ScreenLength != 25 {
+		t.Fatalf("ScreenLength=%d want 25", line.User.ScreenLength)
+	}
+	if line.User.VoicePhone != "" {
+		t.Fatalf("VoicePhone=%q, SETUSERVAR V must not store the screen length as the home phone", line.User.VoicePhone)
+	}
+}

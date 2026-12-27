@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"elebbs/internal/cfgrec"
 	"elebbs/internal/door"
 	"elebbs/internal/logx"
 	"elebbs/internal/online"
@@ -583,28 +584,115 @@ func (q *vm) param(n int) string {
 
 func (q *vm) cmdSetUserVar(rest string) {
 	code, val := firstWord(rest)
-	if q.line == nil {
+	if q.line == nil || code == "" {
 		return
 	}
 	val = q.value(val)
-	u := &q.line.User
-	switch strings.ToUpper(code) {
-	case "L":
-		u.Location = val
-	case "H":
-		u.Handle = val
-	case "C":
-		u.Comment = val
-	case "V":
-		u.VoicePhone = val
-	case "D":
-		u.DataPhone = val
-	case "F":
-		u.ForwardTo = val
-	case "P":
-		userbase.SetPassword(u, val, q.g != nil && q.g.RaConfig.StrictPwdChecking)
+	// Pascal SETUSERVAR uses RA user codes (UsrCodes.UserCodeString):
+	// V is ScreenLength, E is VoicePhone. Mapping V to the home phone
+	// stored the new-user screen length (25) in VoicePhone.
+	q.setUserCode(code[0], val)
+	_ = userbase.Write(q.g, q.line.User)
+}
+
+func (q *vm) setUserCode(c byte, val string) {
+	if q.line == nil {
+		return
 	}
-	_ = userbase.Write(q.g, *u)
+	if c >= 'a' && c <= 'z' {
+		c -= 32
+	}
+	u := &q.line.User
+	n := atoi(val)
+	setBit := func(attr *byte, bit byte) {
+		switch pascal.UpCase(strings.TrimSpace(val)) {
+		case "ON":
+			*attr |= bit
+		case "OFF":
+			*attr &^= bit
+		}
+	}
+	switch c {
+	case 'A':
+		u.Name = val
+	case 'B':
+		u.Location = val
+	case 'D':
+		u.DataPhone = val
+	case 'E':
+		u.VoicePhone = val
+	case 'F':
+		u.LastDate = val
+	case 'G':
+		u.LastTime = val
+	case 'M':
+		u.MsgsPosted = uint16(n)
+	case 'N':
+		u.LastRead = int32(n)
+	case 'O':
+		u.Security = uint16(n)
+	case 'P':
+		u.NoCalls = int32(n)
+	case 'Q':
+		u.Uploads = int32(n)
+	case 'R':
+		u.UploadsK = int32(n)
+	case 'S':
+		u.Downloads = int32(n)
+	case 'T':
+		u.DownloadsK = int32(n)
+	case 'U':
+		u.Elapsed = int16(n)
+	case 'V':
+		u.ScreenLength = uint16(n)
+		if q.t != nil && n > 0 {
+			q.t.Length = n
+		}
+	case 'X':
+		setBit(&u.Attribute, cfgrec.UserANSI)
+	case 'Y':
+		setBit(&u.Attribute, cfgrec.UserMore)
+	case 'Z':
+		setBit(&u.Attribute, cfgrec.UserClrScr)
+	case '0':
+		setBit(&u.Attribute, cfgrec.UserFSEd)
+	case '1':
+		setBit(&u.Attribute, cfgrec.UserQuiet)
+	case '2':
+		setBit(&u.Attribute2, cfgrec.User2HotKeys)
+	case '3':
+		u.Handle = val
+	case '4':
+		u.FirstDate = val
+	case '5':
+		u.BirthDate = val
+	case '6':
+		u.SubDate = val
+	case '8':
+		setBit(&u.Attribute2, cfgrec.User2Avatar)
+	case ';':
+		setBit(&u.Attribute2, cfgrec.User2FSView)
+	case '<':
+		u.DateFormat = byte(n)
+	case '>':
+		u.ForwardTo = val
+	case '~':
+		u.Organisation = val
+	case '$':
+		u.Address1 = val
+	case '%':
+		u.Address2 = val
+	case '&':
+		u.Address3 = val
+	case ']':
+		u.Comment = val
+	case '*':
+		u.FileGroup = uint16(n)
+	case '+':
+		u.MsgGroup = uint16(n)
+	case '\'':
+		u.Sex = byte(n)
+	}
 }
 
 // outputAnswerStr is Pascal MakeDisplayStr as OUTPUTANSWER uses it: the
